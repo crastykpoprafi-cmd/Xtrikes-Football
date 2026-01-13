@@ -3,6 +3,7 @@ import { format, addDays, subDays } from 'date-fns';
 
 // Types
 export type MatchStatus = 'UPCOMING' | 'LIVE' | 'FINISHED';
+export type MatchType = 'FRIENDLY' | 'LEAGUE' | 'TOURNAMENT';
 
 export interface Team {
   id: string;
@@ -15,18 +16,22 @@ export interface Team {
   goalsFor: number;
   goalsAgainst: number;
   isPersonal?: boolean;
+  coachName?: string;
+  homeStadium?: string;
 }
 
 export interface Player {
   id: string;
   name: string;
   teamId: string;
-  position: 'FW' | 'MF' | 'DF' | 'GK';
+  position: 'GK' | 'DF' | 'MF' | 'FW';
   number: number;
   goals: number;
   assists: number;
   matches: number;
   photo: string;
+  dob?: string;
+  nationality?: string;
 }
 
 export interface MatchEvent {
@@ -43,8 +48,11 @@ export interface Match {
   homeTeamId: string;
   awayTeamId: string;
   date: string; // ISO string
+  time: string; // HH:mm
   venue: string;
   status: MatchStatus;
+  type: MatchType;
+  referee?: string;
   homeScore: number;
   awayScore: number;
   events: MatchEvent[];
@@ -54,7 +62,7 @@ interface StoreContextType {
   teams: Team[];
   players: Player[];
   matches: Match[];
-  addMatch: (match: Match) => void;
+  addMatch: (match: Omit<Match, 'id' | 'homeScore' | 'awayScore' | 'events'>) => void;
   updateMatch: (id: string, updates: Partial<Match>) => void;
   deleteMatch: (id: string) => void;
   addGoal: (matchId: string, teamId: string, playerId: string, minute: number, assistId?: string) => void;
@@ -73,10 +81,10 @@ interface StoreContextType {
 
 // Mock Data
 const INITIAL_TEAMS: Team[] = [
-  { id: 't1', name: 'Neon Strikers', logo: '⚡', wins: 5, draws: 2, losses: 1, points: 17, goalsFor: 18, goalsAgainst: 8 },
-  { id: 't2', name: 'Dark Knights', logo: '🛡️', wins: 4, draws: 3, losses: 1, points: 15, goalsFor: 14, goalsAgainst: 7 },
-  { id: 't3', name: 'Cyber United', logo: '🤖', wins: 3, draws: 1, losses: 4, points: 10, goalsFor: 11, goalsAgainst: 15 },
-  { id: 'p1', name: 'Secret Squad', logo: '🕵️', wins: 8, draws: 0, losses: 0, points: 24, goalsFor: 30, goalsAgainst: 2, isPersonal: true },
+  { id: 't1', name: 'Neon Strikers', logo: '⚡', wins: 5, draws: 2, losses: 1, points: 17, goalsFor: 18, goalsAgainst: 8, coachName: 'Coach Spark', homeStadium: 'Neon Arena' },
+  { id: 't2', name: 'Dark Knights', logo: '🛡️', wins: 4, draws: 3, losses: 1, points: 15, goalsFor: 14, goalsAgainst: 7, coachName: 'Coach Steel', homeStadium: 'Shadow Park' },
+  { id: 't3', name: 'Cyber United', logo: '🤖', wins: 3, draws: 1, losses: 4, points: 10, goalsFor: 11, goalsAgainst: 15, coachName: 'Coach Byte', homeStadium: 'Silicon Stadium' },
+  { id: 'p1', name: 'Secret Squad', logo: '🕵️', wins: 8, draws: 0, losses: 0, points: 24, goalsFor: 30, goalsAgainst: 2, isPersonal: true, coachName: 'Agent X', homeStadium: 'The Bunker' },
 ];
 
 const INITIAL_PLAYERS: Player[] = [
@@ -90,8 +98,11 @@ const INITIAL_MATCHES: Match[] = [
     homeTeamId: 't1',
     awayTeamId: 't2',
     date: new Date().toISOString(),
+    time: '20:00',
     venue: 'Cyber Arena',
     status: 'LIVE',
+    type: 'LEAGUE',
+    referee: 'Judge Dredd',
     homeScore: 2,
     awayScore: 1,
     events: [
@@ -151,8 +162,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setPlayers(prev => prev.filter(p => p.id !== id));
   };
 
-  const addMatch = (match: Match) => {
-    setMatches(prev => [...prev, match]);
+  const addMatch = (matchData: any) => {
+    const newMatch: Match = {
+      ...matchData,
+      id: Math.random().toString(36).substr(2, 9),
+      homeScore: 0,
+      awayScore: 0,
+      events: []
+    };
+    setMatches(prev => [...prev, newMatch]);
   };
 
   const updateMatch = (id: string, updates: Partial<Match>) => {
