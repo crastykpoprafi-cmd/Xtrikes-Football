@@ -318,9 +318,49 @@ export default function AdminDashboard() {
         <TabsContent value="teams" className="space-y-6">
            <div className="flex justify-between items-center">
              <h2 className="text-xl font-bold font-heading uppercase tracking-wide">Teams</h2>
-             <Button onClick={() => setShowTeamForm(!showTeamForm)}><Plus className="w-4 h-4" /></Button>
+             <Button onClick={() => setShowTeamForm(!showTeamForm)} className="gap-2">
+               <Plus className="w-4 h-4" /> {showTeamForm ? 'Cancel' : 'New Team'}
+             </Button>
           </div>
-          {/* Team cards implementation (similar to before but with season display) */}
+
+          <AnimatePresence>
+            {showTeamForm && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                <Card className="bg-card/30 border-primary/20 p-6">
+                    <form onSubmit={handleCreateTeam} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <Input placeholder="Team Name" value={newTeam.name} onChange={e => setNewTeam({...newTeam, name: e.target.value})} />
+                      <Input placeholder="Coach Name" value={newTeam.coachName} onChange={e => setNewTeam({...newTeam, coachName: e.target.value})} />
+                      <Input placeholder="Home Stadium" value={newTeam.homeStadium} onChange={e => setNewTeam({...newTeam, homeStadium: e.target.value})} />
+                      <Select value={newTeam.isPersonal ? 'personal' : 'vital'} onValueChange={v => setNewTeam({...newTeam, isPersonal: v === 'personal'})}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="vital">Vital</SelectItem>
+                          <SelectItem value="personal">Personal</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button type="submit" className="bg-primary font-heading uppercase tracking-widest lg:col-span-4">Save Team</Button>
+                    </form>
+                </Card>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {teams.map(team => (
+              <Card key={team.id} className="bg-background/40 border-white/5 flex items-center justify-between p-4 group">
+                <div className="flex items-center gap-4">
+                  <span className="text-2xl">{team.logo}</span>
+                  <div>
+                    <div className="font-bold font-heading">{team.name}</div>
+                    <div className="text-[10px] text-muted-foreground uppercase">{team.isPersonal ? 'Personal' : 'Vital'} • {team.coachName}</div>
+                  </div>
+                </div>
+                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteTeam(team.id)}><Trash className="w-4 h-4" /></Button>
+                </div>
+              </Card>
+            ))}
+          </div>
         </TabsContent>
 
         <TabsContent value="players" className="space-y-6">
@@ -337,6 +377,7 @@ export default function AdminDashboard() {
                 <Card className="bg-card/30 border-primary/20 p-6">
                     <form onSubmit={handleCreatePlayer} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                       <Input placeholder="Full Name" value={newPlayer.name} onChange={e => setNewPlayer({...newPlayer, name: e.target.value})} />
+                      <Input placeholder="Nationality" value={newPlayer.nationality} onChange={e => setNewPlayer({...newPlayer, nationality: e.target.value})} />
                       <Select value={newPlayer.teamId} onValueChange={v => setNewPlayer({...newPlayer, teamId: v})}>
                         <SelectTrigger><SelectValue placeholder="Team" /></SelectTrigger>
                         <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
