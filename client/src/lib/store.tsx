@@ -84,6 +84,7 @@ interface StoreContextType {
   login: (pin: string) => boolean;
   logout: () => void;
   currentSeason: string;
+  setCurrentSeason: (season: string) => void;
 }
 
 // Mock Data
@@ -94,7 +95,7 @@ const INITIAL_TEAMS: Team[] = [
 
 const INITIAL_PLAYERS: Player[] = [
   { id: 'pl1', name: 'Alex Bolt', teamId: 't1', position: 'FW', number: 10, goals: 8, assists: 3, matches: 8, photo: '', category: 'VITAL', phone: '1234567890', pin: '1111' },
-  { id: 'pl2', name: 'Leo Flux', teamId: 't2', position: 'FW', number: 9, goals: 10, assists: 2, matches: 8, photo: '', category: 'VITAL', phone: '0987654321', pin: '2222' },
+  { id: 'pl2', name: 'Leo Flux', teamId: 't2', position: 'FW', number: 9, goals: 10, assists: 2, matches: 8, photo: '', category: 'BOTH', phone: '0987654321', pin: '2222' },
 ];
 
 const INITIAL_MATCHES: Match[] = [
@@ -124,7 +125,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [players, setPlayers] = useState<Player[]>(INITIAL_PLAYERS);
   const [matches, setMatches] = useState<Match[]>(INITIAL_MATCHES);
   const [isAdmin, setIsAdmin] = useState(false);
-  const currentSeason = "25-26";
+  const [currentSeason, setCurrentSeason] = useState("25-26");
 
   const login = (pin: string) => {
     if (pin === '1026') {
@@ -214,7 +215,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   return (
     <StoreContext.Provider value={{
-      teams, players, matches, isAdmin, login, logout, currentSeason,
+      teams, players, matches, isAdmin, login, logout, currentSeason, setCurrentSeason,
       addMatch, updateMatch, deleteMatch, addGoal,
       addTeam, updateTeam, deleteTeam,
       addPlayer, updatePlayer, deletePlayer,

@@ -16,7 +16,7 @@ import { MatchStatus, MatchType, Team, Player, PlayerCategory } from "@/lib/stor
 
 export default function AdminDashboard() {
   const { 
-    matches, teams, players, isAdmin, login, logout, currentSeason,
+    matches, teams, players, isAdmin, login, logout, currentSeason, setCurrentSeason,
     updateMatch, addGoal, deleteMatch, addMatch,
     addTeam, updateTeam, deleteTeam,
     addPlayer, updatePlayer, deletePlayer
@@ -24,6 +24,8 @@ export default function AdminDashboard() {
 
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
+  const [isUpdatingSeason, setIsUpdatingSeason] = useState(false);
+  const [newSeasonLabel, setNewSeasonLabel] = useState(currentSeason);
   
   // Form States
   const [showMatchForm, setShowMatchForm] = useState(false);
@@ -174,10 +176,42 @@ export default function AdminDashboard() {
       <div className="flex flex-col md:flex-row items-center justify-between mb-8 gap-4">
         <div>
           <h1 className="text-3xl font-bold font-heading uppercase tracking-tighter">Command Center</h1>
-          <p className="text-primary text-xs font-mono uppercase tracking-widest">Season {currentSeason}</p>
+          <div className="flex items-center gap-2 mt-1">
+            <p className="text-primary text-xs font-mono uppercase tracking-widest">Season {currentSeason}</p>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="h-4 w-4 text-muted-foreground hover:text-primary"
+              onClick={() => setIsUpdatingSeason(true)}
+            >
+              <Edit className="h-3 w-3" />
+            </Button>
+          </div>
         </div>
         <Button variant="ghost" onClick={logout} className="text-muted-foreground uppercase tracking-widest">Logout</Button>
       </div>
+
+      <AnimatePresence>
+        {isUpdatingSeason && (
+          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="mb-6">
+            <Card className="bg-primary/5 border-primary/20 p-4 flex flex-col sm:flex-row gap-4 items-center">
+              <div className="flex-1">
+                <p className="text-xs uppercase font-bold text-primary mb-1 tracking-widest">Update Global Season Label</p>
+                <p className="text-[10px] text-muted-foreground uppercase">This will update the season displayed across the entire platform.</p>
+              </div>
+              <div className="flex gap-2 w-full sm:w-auto">
+                <Input 
+                  value={newSeasonLabel} 
+                  onChange={e => setNewSeasonLabel(e.target.value)} 
+                  className="h-9 text-xs w-24 border-primary/20 bg-background" 
+                />
+                <Button size="sm" onClick={() => { setCurrentSeason(newSeasonLabel); setIsUpdatingSeason(false); toast.success("Season updated!"); }}>Save</Button>
+                <Button size="sm" variant="ghost" onClick={() => setIsUpdatingSeason(false)}>Cancel</Button>
+              </div>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <Tabs defaultValue="matches" className="space-y-8">
         <TabsList className="bg-secondary/30 border border-white/5 p-1 h-auto grid grid-cols-3 md:w-fit">
