@@ -1,63 +1,162 @@
-import React from "react";
+import React, { useState } from "react";
 import { useStore } from "@/lib/store";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 
 export default function Leaderboard() {
   const { teams } = useStore();
+  const [viewType, setViewType] = useState<'vital' | 'personal'>('vital');
+  const [pin, setPin] = useState('');
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [error, setError] = useState('');
 
-  // Sort teams by points, then goal difference
-  const sortedTeams = [...teams].sort((a, b) => {
+  const handlePinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pin === '5869') {
+      setIsUnlocked(true);
+      setError('');
+    } else {
+      setError('Invalid PIN. Access Denied.');
+      setPin('');
+    }
+  };
+
+  const filteredTeams = teams.filter(t => 
+    viewType === 'vital' ? !t.isPersonal : (isUnlocked ? t.isPersonal : false)
+  );
+
+  const sortedTeams = [...filteredTeams].sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points;
     return (b.goalsFor - b.goalsAgainst) - (a.goalsFor - a.goalsAgainst);
   });
 
   return (
     <div className="container py-12 px-4">
-      <h1 className="text-4xl font-bold mb-8 uppercase font-heading">League Table</h1>
-      
-      <Card className="bg-card/50 backdrop-blur">
-        <CardHeader>
-          <CardTitle>Standings</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[50px]">Pos</TableHead>
-                <TableHead>Team</TableHead>
-                <TableHead className="text-center">P</TableHead>
-                <TableHead className="text-center">W</TableHead>
-                <TableHead className="text-center">D</TableHead>
-                <TableHead className="text-center">L</TableHead>
-                <TableHead className="text-center">GF</TableHead>
-                <TableHead className="text-center">GA</TableHead>
-                <TableHead className="text-center">GD</TableHead>
-                <TableHead className="text-center font-bold">Pts</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sortedTeams.map((team, index) => (
-                <TableRow key={team.id}>
-                  <TableCell className="font-medium">{index + 1}</TableCell>
-                  <TableCell className="flex items-center gap-2">
-                    <span className="text-xl">{team.logo}</span>
-                    <span className="font-bold">{team.name}</span>
-                  </TableCell>
-                  <TableCell className="text-center">{team.wins + team.draws + team.losses}</TableCell>
-                  <TableCell className="text-center">{team.wins}</TableCell>
-                  <TableCell className="text-center">{team.draws}</TableCell>
-                  <TableCell className="text-center">{team.losses}</TableCell>
-                  <TableCell className="text-center">{team.goalsFor}</TableCell>
-                  <TableCell className="text-center">{team.goalsAgainst}</TableCell>
-                  <TableCell className="text-center">{(team.goalsFor - team.goalsAgainst)}</TableCell>
-                  <TableCell className="text-center font-bold text-primary">{team.points}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+        <h1 className="text-4xl font-bold uppercase font-heading">League Table</h1>
+        
+        <div className="flex gap-2 p-1 bg-secondary/30 rounded-lg border border-white/5">
+          <Button 
+            variant={viewType === 'vital' ? 'default' : 'ghost'} 
+            size="sm"
+            onClick={() => { setViewType('vital'); setIsUnlocked(false); }}
+            className="font-heading uppercase tracking-wider"
+          >
+            Vital
+          </Button>
+          <Button 
+            variant={viewType === 'personal' ? 'default' : 'ghost'} 
+            size="sm"
+            onClick={() => setViewType('personal')}
+            className="font-heading uppercase tracking-wider flex gap-2 items-center"
+          >
+            {isUnlocked ? <Eye className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+            Personal
+          </Button>
+        </div>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {viewType === 'personal' && !isUnlocked ? (
+          <motion.div
+            key="pin-entry"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="max-w-md mx-auto"
+          >
+            <Card className="bg-card/50 backdrop-blur border-primary/20">
+              <CardHeader className="text-center">
+                <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                  <Lock className="w-6 h-6 text-primary" />
+                </div>
+                <CardTitle className="font-heading uppercase">Restricted Access</CardTitle>
+                <p className="text-sm text-muted-foreground mt-2">Enter 4-digit PIN to view Personal teams</p>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handlePinSubmit} className="space-y-4">
+                  <Input 
+                    type="password" 
+                    maxLength={4}
+                    placeholder="••••"
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    className="text-center text-2xl tracking-[1em] h-14"
+                  />
+                  {error && (
+                    <div className="flex items-center gap-2 text-destructive text-sm bg-destructive/10 p-3 rounded border border-destructive/20">
+                      <AlertCircle className="w-4 h-4" />
+                      {error}
+                    </div>
+                  )}
+                  <Button type="submit" className="w-full h-12 font-heading uppercase tracking-widest">
+                    Unlock View
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="table"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="space-y-6"
+          >
+            <Card className="bg-card/50 backdrop-blur">
+              <CardContent className="p-0 sm:p-6 overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[50px]">Pos</TableHead>
+                      <TableHead>Team</TableHead>
+                      <TableHead className="text-center">P</TableHead>
+                      <TableHead className="text-center">W</TableHead>
+                      <TableHead className="text-center">D</TableHead>
+                      <TableHead className="text-center">L</TableHead>
+                      <TableHead className="text-center hidden md:table-cell">GF</TableHead>
+                      <TableHead className="text-center hidden md:table-cell">GA</TableHead>
+                      <TableHead className="text-center">GD</TableHead>
+                      <TableHead className="text-center font-bold">Pts</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedTeams.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="h-32 text-center text-muted-foreground">
+                          No teams found in this category.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      sortedTeams.map((team, index) => (
+                        <TableRow key={team.id} className="hover:bg-primary/5 transition-colors group">
+                          <TableCell className="font-medium">{index + 1}</TableCell>
+                          <TableCell className="flex items-center gap-3">
+                            <span className="text-2xl group-hover:scale-110 transition-transform">{team.logo}</span>
+                            <span className="font-bold whitespace-nowrap">{team.name}</span>
+                          </TableCell>
+                          <TableCell className="text-center">{team.wins + team.draws + team.losses}</TableCell>
+                          <TableCell className="text-center">{team.wins}</TableCell>
+                          <TableCell className="text-center">{team.draws}</TableCell>
+                          <TableCell className="text-center">{team.losses}</TableCell>
+                          <TableCell className="text-center hidden md:table-cell">{team.goalsFor}</TableCell>
+                          <TableCell className="text-center hidden md:table-cell">{team.goalsAgainst}</TableCell>
+                          <TableCell className="text-center">{(team.goalsFor - team.goalsAgainst)}</TableCell>
+                          <TableCell className="text-center font-bold text-primary group-hover:text-neon">{team.points}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
