@@ -11,6 +11,8 @@ import Home from "@/pages/Home";
 import MatchDetails from "@/pages/MatchDetails";
 import Leaderboard from "@/pages/Leaderboard";
 import AdminDashboard from "@/pages/AdminDashboard";
+import PlayersPage from "@/pages/PlayersPage";
+import PlayerPanel from "@/pages/PlayerPanel";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -19,9 +21,11 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/match/:id" component={MatchDetails} />
       <Route path="/leaderboard" component={Leaderboard} />
+      <Route path="/players" component={PlayersPage} />
+      <Route path="/player-panel" component={PlayerPanel} />
       <Route path="/admin" component={AdminDashboard} />
-      <Route path="/matches" component={Home} /> {/* Reuse Home for now */}
-      <Route path="/teams" component={Leaderboard} /> {/* Reuse Leaderboard for teams list */}
+      <Route path="/matches" component={Home} />
+      <Route path="/teams" component={Leaderboard} />
       <Route component={NotFound} />
     </Switch>
   );

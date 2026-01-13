@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
-import { Trophy, Calendar, Users, BarChart2, Shield } from "lucide-react";
+import { Calendar, Users, BarChart2, Shield, UserCircle } from "lucide-react";
 import logoUrl from "@assets/generated_images/xtrikes_logo_modern_sports_football_textual.png";
 
 export function Navbar() {
@@ -9,6 +9,7 @@ export function Navbar() {
   const navItems = [
     { href: "/matches", label: "Matches", icon: Calendar },
     { href: "/teams", label: "Teams", icon: Shield },
+    { href: "/players", label: "Players", icon: Users },
     { href: "/leaderboard", label: "Stats", icon: BarChart2 },
   ];
 
@@ -38,10 +39,15 @@ export function Navbar() {
           ))}
         </div>
 
-        <div className="ml-auto flex items-center space-x-4">
+        <div className="ml-auto flex items-center space-x-2">
+           <Link href="/player-panel">
+            <a className="text-foreground/60 hover:text-primary p-2 transition-colors">
+              <UserCircle className="h-6 w-6" />
+            </a>
+          </Link>
           <Link href="/admin">
             <a className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-9 px-4 py-2 font-heading uppercase tracking-wide">
-              Admin Login
+              Admin
             </a>
           </Link>
         </div>

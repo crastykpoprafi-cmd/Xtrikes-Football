@@ -4,6 +4,7 @@ import { format, addDays, subDays } from 'date-fns';
 // Types
 export type MatchStatus = 'UPCOMING' | 'LIVE' | 'FINISHED';
 export type MatchType = 'FRIENDLY' | 'LEAGUE' | 'TOURNAMENT';
+export type PlayerCategory = 'VITAL' | 'PERSONAL' | 'BOTH';
 
 export interface Team {
   id: string;
@@ -18,6 +19,7 @@ export interface Team {
   isPersonal?: boolean;
   coachName?: string;
   homeStadium?: string;
+  season?: string;
 }
 
 export interface Player {
@@ -32,6 +34,9 @@ export interface Player {
   photo: string;
   dob?: string;
   nationality?: string;
+  category: PlayerCategory;
+  phone?: string;
+  pin?: string;
 }
 
 export interface MatchEvent {
@@ -56,6 +61,7 @@ export interface Match {
   homeScore: number;
   awayScore: number;
   events: MatchEvent[];
+  season: string;
 }
 
 interface StoreContextType {
@@ -77,19 +83,18 @@ interface StoreContextType {
   isAdmin: boolean;
   login: (pin: string) => boolean;
   logout: () => void;
+  currentSeason: string;
 }
 
 // Mock Data
 const INITIAL_TEAMS: Team[] = [
-  { id: 't1', name: 'Neon Strikers', logo: '⚡', wins: 5, draws: 2, losses: 1, points: 17, goalsFor: 18, goalsAgainst: 8, coachName: 'Coach Spark', homeStadium: 'Neon Arena' },
-  { id: 't2', name: 'Dark Knights', logo: '🛡️', wins: 4, draws: 3, losses: 1, points: 15, goalsFor: 14, goalsAgainst: 7, coachName: 'Coach Steel', homeStadium: 'Shadow Park' },
-  { id: 't3', name: 'Cyber United', logo: '🤖', wins: 3, draws: 1, losses: 4, points: 10, goalsFor: 11, goalsAgainst: 15, coachName: 'Coach Byte', homeStadium: 'Silicon Stadium' },
-  { id: 'p1', name: 'Secret Squad', logo: '🕵️', wins: 8, draws: 0, losses: 0, points: 24, goalsFor: 30, goalsAgainst: 2, isPersonal: true, coachName: 'Agent X', homeStadium: 'The Bunker' },
+  { id: 't1', name: 'Neon Strikers', logo: '⚡', wins: 5, draws: 2, losses: 1, points: 17, goalsFor: 18, goalsAgainst: 8, coachName: 'Coach Spark', homeStadium: 'Neon Arena', season: '25-26' },
+  { id: 't2', name: 'Dark Knights', logo: '🛡️', wins: 4, draws: 3, losses: 1, points: 15, goalsFor: 14, goalsAgainst: 7, coachName: 'Coach Steel', homeStadium: 'Shadow Park', season: '25-26' },
 ];
 
 const INITIAL_PLAYERS: Player[] = [
-  { id: 'pl1', name: 'Alex Bolt', teamId: 't1', position: 'FW', number: 10, goals: 8, assists: 3, matches: 8, photo: '' },
-  { id: 'pl2', name: 'Leo Flux', teamId: 't2', position: 'FW', number: 9, goals: 10, assists: 2, matches: 8, photo: '' },
+  { id: 'pl1', name: 'Alex Bolt', teamId: 't1', position: 'FW', number: 10, goals: 8, assists: 3, matches: 8, photo: '', category: 'VITAL', phone: '1234567890', pin: '1111' },
+  { id: 'pl2', name: 'Leo Flux', teamId: 't2', position: 'FW', number: 9, goals: 10, assists: 2, matches: 8, photo: '', category: 'VITAL', phone: '0987654321', pin: '2222' },
 ];
 
 const INITIAL_MATCHES: Match[] = [
@@ -107,7 +112,8 @@ const INITIAL_MATCHES: Match[] = [
     awayScore: 1,
     events: [
       { id: 'e1', type: 'GOAL', minute: 15, playerId: 'pl1', teamId: 't1' },
-    ]
+    ],
+    season: '25-26'
   },
 ];
 
@@ -118,6 +124,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [players, setPlayers] = useState<Player[]>(INITIAL_PLAYERS);
   const [matches, setMatches] = useState<Match[]>(INITIAL_MATCHES);
   const [isAdmin, setIsAdmin] = useState(false);
+  const currentSeason = "25-26";
 
   const login = (pin: string) => {
     if (pin === '1026') {
@@ -133,7 +140,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const newTeam: Team = {
       ...teamData,
       id: Math.random().toString(36).substr(2, 9),
-      wins: 0, draws: 0, losses: 0, points: 0, goalsFor: 0, goalsAgainst: 0
+      wins: 0, draws: 0, losses: 0, points: 0, goalsFor: 0, goalsAgainst: 0,
+      season: currentSeason
     };
     setTeams(prev => [...prev, newTeam]);
   };
@@ -168,7 +176,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       id: Math.random().toString(36).substr(2, 9),
       homeScore: 0,
       awayScore: 0,
-      events: []
+      events: [],
+      season: currentSeason
     };
     setMatches(prev => [...prev, newMatch]);
   };
@@ -205,7 +214,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   return (
     <StoreContext.Provider value={{
-      teams, players, matches, isAdmin, login, logout,
+      teams, players, matches, isAdmin, login, logout, currentSeason,
       addMatch, updateMatch, deleteMatch, addGoal,
       addTeam, updateTeam, deleteTeam,
       addPlayer, updatePlayer, deletePlayer,
