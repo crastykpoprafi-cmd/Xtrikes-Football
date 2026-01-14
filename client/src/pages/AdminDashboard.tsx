@@ -24,6 +24,8 @@ export default function AdminDashboard() {
   } = useStore();
 
   const [pin, setPin] = useState('');
+  const [showGoalForm, setShowGoalForm] = useState<string | null>(null);
+  const [goalData, setGoalData] = useState({ playerId: '', minute: '', teamId: '' });
   const [isUpdatingSeason, setIsUpdatingSeason] = useState(false);
   const [newSeasonLabel, setNewSeasonLabel] = useState(currentSeason);
   
@@ -230,17 +232,76 @@ export default function AdminDashboard() {
               </form>
             </Card>
           )}
-          <div className="space-y-4">
             {matches.map(m => (
-              <Card key={m.id} className="p-4 bg-card/50 border-white/5 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                   <Badge variant={m.category === 'VITAL' ? 'default' : 'secondary'}>{m.category}</Badge>
-                   <span className="font-bold">{teams.find(t => t.id === m.homeTeamId)?.name} vs {teams.find(t => t.id === m.awayTeamId)?.name}</span>
+              <Card key={m.id} className="p-4 bg-card/50 border-white/5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <Badge variant={m.category === 'VITAL' ? 'default' : 'secondary'}>{m.category}</Badge>
+                    <div className="flex flex-col">
+                      <span className="font-bold">{teams.find(t => t.id === m.homeTeamId)?.name} {m.homeScore} - {m.awayScore} {teams.find(t => t.id === m.awayTeamId)?.name}</span>
+                      <span className="text-[10px] uppercase text-muted-foreground">{m.status} • {m.time}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {m.status === 'LIVE' && (
+                      <Button size="sm" variant="outline" className="h-8 border-primary/20 text-primary hover:bg-primary/10" onClick={() => setShowGoalForm(m.id)}>
+                        <Plus className="w-3 h-3 mr-1" /> Add Goal
+                      </Button>
+                    )}
+                    <Select value={m.status} onValueChange={(v) => updateMatch(m.id, { status: v as MatchStatus })}>
+                      <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="UPCOMING">Upcoming</SelectItem>
+                        <SelectItem value="LIVE">Live</SelectItem>
+                        <SelectItem value="FINISHED">Finished</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteMatch(m.id)}><Trash className="w-4 h-4" /></Button>
+                  </div>
                 </div>
-                <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteMatch(m.id)}><Trash className="w-4 h-4" /></Button>
+
+                {showGoalForm === m.id && (
+                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="p-4 bg-secondary/20 rounded-lg border border-white/5 space-y-4">
+                    <div className="flex justify-between items-center">
+                      <h4 className="text-xs font-bold uppercase tracking-widest text-primary">Record Goal</h4>
+                      <Button variant="ghost" size="sm" onClick={() => setShowGoalForm(null)}>Cancel</Button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <Select value={goalData.teamId} onValueChange={(v) => setGoalData({ ...goalData, teamId: v, playerId: '' })}>
+                        <SelectTrigger><SelectValue placeholder="Team" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={m.homeTeamId}>{teams.find(t => t.id === m.homeTeamId)?.name}</SelectItem>
+                          <SelectItem value={m.awayTeamId}>{teams.find(t => t.id === m.awayTeamId)?.name}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Select value={goalData.playerId} onValueChange={(v) => setGoalData({ ...goalData, playerId: v })}>
+                        <SelectTrigger><SelectValue placeholder="Scorer" /></SelectTrigger>
+                        <SelectContent>
+                          {players.filter(p => p.teamId === goalData.teamId).map(p => (
+                            <SelectItem key={p.id} value={p.id}>{p.name} (#{p.number})</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Input type="number" placeholder="Minute" value={goalData.minute} onChange={(e) => setGoalData({ ...goalData, minute: e.target.value })} />
+                    </div>
+                    <Button className="w-full bg-primary" disabled={!goalData.playerId || !goalData.minute || !goalData.teamId} onClick={() => {
+                      addGoal(m.id, goalData.teamId, goalData.playerId, parseInt(goalData.minute));
+                      setShowGoalForm(null);
+                      setGoalData({ playerId: '', minute: '', teamId: '' });
+                      toast.success("Goal recorded!");
+                    }}>Save Goal</Button>
+                  </motion.div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  {m.events.filter(e => e.type === 'GOAL').map(e => (
+                    <Badge key={e.id} variant="outline" className="text-[10px] bg-primary/5">
+                      ⚽ {players.find(p => p.id === e.playerId)?.name} ({e.minute}')
+                    </Badge>
+                  ))}
+                </div>
               </Card>
             ))}
-          </div>
         </TabsContent>
 
         <TabsContent value="teams" className="space-y-6">
