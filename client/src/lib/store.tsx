@@ -104,6 +104,8 @@ interface StoreContextType {
   updatePlayer: (id: string, updates: Partial<Player>) => void;
   deletePlayer: (id: string) => void;
   addPoll: (poll: any) => void;
+  updatePoll: (id: string, updates: Partial<Poll>) => void;
+  deletePoll: (id: string) => void;
   voteInPoll: (pollId: string, pin: string, team: string, option: string) => boolean;
   getTeam: (id: string) => Team | undefined;
   getPlayer: (id: string) => Player | undefined;
@@ -227,6 +229,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setPolls(prev => [...prev, newPoll]);
   };
 
+  const updatePoll = (id: string, updates: Partial<Poll>) => {
+    setPolls(prev => prev.map(p => p.id === id ? { ...p, ...updates } : p));
+  };
+
+  const deletePoll = (id: string) => {
+    setPolls(prev => prev.filter(p => p.id !== id));
+  };
+
   const voteInPoll = (pollId: string, pin: string, team: string, option: string) => {
     const player = players.find(p => p.pin === pin);
     if (!player) return false;
@@ -243,7 +253,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       addMatch, updateMatch, deleteMatch, addGoal,
       addTeam, updateTeam, deleteTeam,
       addPlayer, updatePlayer, deletePlayer,
-      addPoll, voteInPoll,
+      addPoll, updatePoll, deletePoll, voteInPoll,
       getTeam, getPlayer
     }}>
       {children}

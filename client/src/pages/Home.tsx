@@ -9,12 +9,19 @@ import { motion } from "framer-motion";
 import PollSection from "@/components/PollSection";
 
 export default function Home() {
-  const { matches } = useStore();
+  const { matches, teams } = useStore();
 
   const vitalMatches = matches.filter(m => m.category === 'VITAL');
-  const liveMatches = vitalMatches.filter(m => m.status === 'LIVE');
-  const upcomingMatches = vitalMatches.filter(m => m.status === 'UPCOMING');
-  const finishedMatches = vitalMatches.filter(m => m.status === 'FINISHED');
+  // Only show vital matches between vital teams
+  const publicMatches = vitalMatches.filter(m => {
+    const home = teams.find(t => t.id === m.homeTeamId);
+    const away = teams.find(t => t.id === m.awayTeamId);
+    return !home?.isPersonal && !away?.isPersonal;
+  });
+
+  const liveMatches = publicMatches.filter(m => m.status === 'LIVE');
+  const upcomingMatches = publicMatches.filter(m => m.status === 'UPCOMING');
+  const finishedMatches = publicMatches.filter(m => m.status === 'FINISHED');
 
   return (
     <div className="flex flex-col min-h-screen pt-4">

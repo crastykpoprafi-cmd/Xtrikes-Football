@@ -27,13 +27,19 @@ export default function Leaderboard() {
     }
   };
 
+  const [selectedLeague, setSelectedLeague] = useState<string | null>(null);
+
   const calculateTable = (tableMatches: any[], teamList: any[]) => {
     const table: Record<string, any> = {};
     teamList.forEach(t => {
       table[t.id] = { ...t, wins: 0, draws: 0, losses: 0, points: 0, goalsFor: 0, goalsAgainst: 0, matchesPlayed: 0 };
     });
 
-    tableMatches.forEach(match => {
+    const filteredMatches = tableMatches.filter(m => 
+      !selectedLeague || m.personalLeague === selectedLeague
+    );
+
+    filteredMatches.forEach(match => {
       const home = table[match.homeTeamId];
       const away = table[match.awayTeamId];
       if (!home || !away) return;
@@ -75,10 +81,12 @@ export default function Leaderboard() {
   );
   
   const relevantTeams = teams.filter(t => 
-    viewType === 'vital' ? !t.isPersonal : true
+    viewType === 'vital' ? !t.isPersonal : t.isPersonal
   );
 
   const sortedTeams = calculateTable(relevantMatches, relevantTeams);
+
+  const personalLeagues = Array.from(new Set(matches.filter(m => m.category === 'PERSONAL').map(m => m.personalLeague).filter(Boolean)));
 
   return (
     <div className="container py-12 px-4">
@@ -153,6 +161,29 @@ export default function Leaderboard() {
             animate={{ opacity: 1 }}
             className="space-y-6"
           >
+            {viewType === 'personal' && isUnlocked && personalLeagues.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-4">
+                <Button 
+                  variant={selectedLeague === null ? 'secondary' : 'outline'} 
+                  size="sm"
+                  onClick={() => setSelectedLeague(null)}
+                  className="text-[10px] uppercase"
+                >
+                  All Leagues
+                </Button>
+                {personalLeagues.map(league => (
+                  <Button 
+                    key={league}
+                    variant={selectedLeague === league ? 'secondary' : 'outline'} 
+                    size="sm"
+                    onClick={() => setSelectedLeague(league || null)}
+                    className="text-[10px] uppercase"
+                  >
+                    {league}
+                  </Button>
+                ))}
+              </div>
+            )}
             <Card className="bg-card/50 backdrop-blur">
               <CardContent className="p-0 sm:p-6 overflow-x-auto">
                 <Table>

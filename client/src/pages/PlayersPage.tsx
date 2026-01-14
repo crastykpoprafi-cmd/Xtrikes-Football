@@ -4,16 +4,25 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Search, User } from "lucide-react";
+import { Player } from "@/lib/store";
 
 export default function PlayersPage() {
-  const { players, teams, currentSeason } = useStore();
+  const { players, teams, currentSeason, matches } = useStore();
   const [search, setSearch] = useState("");
+  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
 
   const filteredPlayers = players.filter(p => 
     p.category !== 'PERSONAL' && 
     (p.name.toLowerCase().includes(search.toLowerCase()) || 
      teams.find(t => t.id === p.teamId)?.name.toLowerCase().includes(search.toLowerCase()))
   );
+
+  const getPlayerMatches = (playerId: string) => {
+    return matches.filter(m => 
+      (m.homeLineup.includes(playerId) || m.awayLineup.includes(playerId)) &&
+      m.status === 'FINISHED'
+    );
+  };
 
   return (
     <div className="container py-12 px-4">
@@ -54,6 +63,16 @@ export default function PlayersPage() {
                   <div>
                     <h3 className="font-bold font-heading text-xl uppercase leading-tight">{player.name}</h3>
                     <p className="text-xs text-muted-foreground uppercase tracking-widest">{team?.name}</p>
+                    {(player.category === 'PERSONAL' || player.category === 'BOTH') && (
+                      <div className="mt-2 space-y-1">
+                        <p className="text-[10px] font-bold text-primary uppercase">Elite Competitions</p>
+                        <div className="flex flex-wrap gap-1">
+                          {Array.from(new Set(getPlayerMatches(player.id).map(m => m.personalLeague).filter(Boolean))).map(league => (
+                            <Badge key={league} variant="secondary" className="text-[8px] py-0 px-1">{league}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <Badge variant="outline" className="text-[10px]">{player.position}</Badge>
                 </div>

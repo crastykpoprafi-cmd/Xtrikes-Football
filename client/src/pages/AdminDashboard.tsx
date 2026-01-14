@@ -20,7 +20,7 @@ export default function AdminDashboard() {
     updateMatch, addGoal, deleteMatch, addMatch,
     addTeam, updateTeam, deleteTeam,
     addPlayer, updatePlayer, deletePlayer,
-    addPoll
+    addPoll, updatePoll, deletePoll
   } = useStore();
 
   const [pin, setPin] = useState('');
@@ -32,6 +32,7 @@ export default function AdminDashboard() {
   const [showPlayerForm, setShowPlayerForm] = useState(false);
   const [showPollForm, setShowPollForm] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<string | null>(null);
+  const [editingPoll, setEditingPoll] = useState<string | null>(null);
 
   const [newMatch, setNewMatch] = useState<{
     date: string;
@@ -115,10 +116,15 @@ export default function AdminDashboard() {
 
   const handleCreatePoll = (e: React.FormEvent) => {
     e.preventDefault();
-    addPoll(newPoll);
+    if (editingPoll) {
+      updatePoll(editingPoll, newPoll);
+      setEditingPoll(null);
+    } else {
+      addPoll(newPoll);
+    }
     setShowPollForm(false);
     setNewPoll({ teamAId: '', teamBId: '', venue: '', options: ['', ''] });
-    toast.success("Poll created");
+    toast.success(editingPoll ? "Poll updated" : "Poll created");
   };
 
   if (!isAdmin) {
@@ -248,6 +254,13 @@ export default function AdminDashboard() {
                 <Input placeholder="Team Name" value={newTeam.name} onChange={e => setNewTeam({...newTeam, name: e.target.value})} />
                 <Input placeholder="Coach Name" value={newTeam.coachName} onChange={e => setNewTeam({...newTeam, coachName: e.target.value})} />
                 <Input placeholder="Home Stadium" value={newTeam.homeStadium} onChange={e => setNewTeam({...newTeam, homeStadium: e.target.value})} />
+                <Select value={newTeam.isPersonal ? 'PERSONAL' : 'VITAL'} onValueChange={v => setNewTeam({...newTeam, isPersonal: v === 'PERSONAL'})}>
+                  <SelectTrigger><SelectValue placeholder="Team Category" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="VITAL">Vital</SelectItem>
+                    <SelectItem value="PERSONAL">Personal</SelectItem>
+                  </SelectContent>
+                </Select>
                 <div className="flex items-center gap-4">
                   <Button type="button" variant="outline" className="flex-1 h-10 relative">
                     <ImageIcon className="w-4 h-4 mr-2" /> {newTeam.logo ? 'Change Photo' : 'Upload Photo'}
@@ -292,6 +305,14 @@ export default function AdminDashboard() {
                 <Select value={newPlayer.teamId} onValueChange={v => setNewPlayer({...newPlayer, teamId: v})}>
                   <SelectTrigger><SelectValue placeholder="Team" /></SelectTrigger>
                   <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
+                </Select>
+                <Select value={newPlayer.category} onValueChange={v => setNewPlayer({...newPlayer, category: v})}>
+                  <SelectTrigger><SelectValue placeholder="Category" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="VITAL">Vital</SelectItem>
+                    <SelectItem value="PERSONAL">Personal</SelectItem>
+                    <SelectItem value="BOTH">Both</SelectItem>
+                  </SelectContent>
                 </Select>
                 <div className="flex items-center gap-2">
                    <Button type="button" variant="outline" className="flex-1 relative h-10 overflow-hidden">
@@ -360,31 +381,59 @@ export default function AdminDashboard() {
                const teamB = teams.find(t => t.id === poll.teamBId);
                const totalVotes = Object.keys(poll.votes).length;
                return (
-                 <Card key={poll.id} className="p-6 relative overflow-hidden">
+                 <Card key={poll.id} className="p-6 relative overflow-hidden group">
                     <div className="flex justify-between items-center mb-4">
-                      <Badge>Active Poll</Badge>
-                      <span className="text-xs font-mono">{totalVotes} Votes</span>
+                      <Badge>{poll.active ? 'Active Poll' : 'Inactive'}</Badge>
+                      <div className="flex items-center gap-2">
+                        <Button size="icon" variant="ghost" onClick={() => {
+                          setNewPoll({ teamAId: poll.teamAId, teamBId: poll.teamBId, venue: poll.venue, options: poll.options });
+                          setEditingPoll(poll.id);
+                          setShowPollForm(true);
+                        }}><Edit className="w-4 h-4" /></Button>
+                        <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deletePoll(poll.id)}><Trash className="w-4 h-4" /></Button>
+                        <span className="text-xs font-mono">{totalVotes} Votes</span>
+                      </div>
                     </div>
                     <div className="text-center mb-6">
                       <h3 className="font-heading text-xl uppercase font-bold">{teamA?.name} vs {teamB?.name}</h3>
                       <p className="text-xs text-muted-foreground">{poll.venue}</p>
                     </div>
-                    <div className="space-y-2">
-                       {poll.options.map(opt => {
-                         const optVotes = Object.values(poll.votes).filter(v => v.option === opt).length;
-                         const pct = totalVotes ? Math.round((optVotes / totalVotes) * 100) : 0;
-                         return (
-                           <div key={opt} className="space-y-1">
-                             <div className="flex justify-between text-xs font-bold uppercase">
-                               <span>{opt}</span>
-                               <span>{pct}%</span>
-                             </div>
-                             <div className="h-2 bg-secondary rounded-full overflow-hidden">
-                               <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
-                             </div>
-                           </div>
-                         );
-                       })}
+                    <div className="space-y-4">
+                       <div className="space-y-2">
+                          {poll.options.map(opt => {
+                            const optVotes = Object.values(poll.votes).filter(v => v.option === opt).length;
+                            const pct = totalVotes ? Math.round((optVotes / totalVotes) * 100) : 0;
+                            return (
+                              <div key={opt} className="space-y-1">
+                                <div className="flex justify-between text-xs font-bold uppercase">
+                                  <span>{opt}</span>
+                                  <span>{pct}%</span>
+                                </div>
+                                <div className="h-2 bg-secondary rounded-full overflow-hidden">
+                                  <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                       </div>
+                       
+                       <div className="mt-4 pt-4 border-t border-white/5">
+                          <h4 className="text-[10px] uppercase font-bold text-primary mb-2">Voter Registry</h4>
+                          <div className="space-y-1 max-h-32 overflow-y-auto pr-2 custom-scrollbar">
+                             {Object.entries(poll.votes).map(([voterPin, vote]) => {
+                               const voter = players.find(p => p.pin === voterPin);
+                               return (
+                                 <div key={voterPin} className="text-[10px] flex justify-between bg-secondary/20 p-2 rounded">
+                                   <span className="font-bold">{voter?.name || 'Unknown'}</span>
+                                   <span className="text-muted-foreground italic">
+                                     {teams.find(t => t.id === vote.team)?.name}: {vote.option}
+                                   </span>
+                                 </div>
+                               );
+                             })}
+                             {totalVotes === 0 && <p className="text-[10px] text-muted-foreground italic">No votes yet</p>}
+                          </div>
+                       </div>
                     </div>
                  </Card>
                );
