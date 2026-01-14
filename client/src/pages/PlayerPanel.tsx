@@ -173,6 +173,14 @@ export default function PlayerPanel() {
                 <span className="text-sm text-muted-foreground">Birth Date</span>
                 <span className="font-bold">{loggedInPlayer.dob ? format(new Date(loggedInPlayer.dob), 'MMM d, yyyy') : 'N/A'}</span>
               </div>
+              {loggedInPlayer.category !== 'VITAL' && matches.find(m => m.category === 'PERSONAL' && (m.homeTeamId === team?.id || m.awayTeamId === team?.id)) && (
+                <div className="mt-4 pt-4 border-t border-white/10">
+                   <p className="text-[10px] uppercase tracking-widest text-primary font-bold mb-2">Personal League Assignment</p>
+                   <p className="text-xs font-bold leading-tight italic">
+                     {matches.find(m => m.category === 'PERSONAL' && (m.homeTeamId === team?.id || m.awayTeamId === team?.id))?.personalLeague || 'No active assignment'}
+                   </p>
+                </div>
+              )}
             </CardContent>
           </Card>
 

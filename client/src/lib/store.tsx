@@ -1,10 +1,20 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { format, addDays, subDays } from 'date-fns';
+import React, { createContext, useContext, useState } from 'react';
 
 // Types
 export type MatchStatus = 'UPCOMING' | 'LIVE' | 'FINISHED';
 export type MatchType = 'FRIENDLY' | 'LEAGUE' | 'TOURNAMENT';
 export type PlayerCategory = 'VITAL' | 'PERSONAL' | 'BOTH';
+export type MatchCategory = 'VITAL' | 'PERSONAL';
+
+export const PERSONAL_LEAGUES = [
+  "English Premier League (EPL): (England) {MUN vs LIV}",
+  "Spanish La Liga: (Spain) {FCB vs RMA}",
+  "German Bundesliga: (Germany) {BM vs DOR}",
+  "Italian Serie A: (Italy) {JUV vs ACM}",
+  "Brazilian Serie A: (Brazil) {FLA vs SAN}",
+  "Major League Soccer (MLS): (USA) {INM vs PFT}",
+  "Champions League: (Matriox vs The Regiments)"
+];
 
 export interface Team {
   id: string;
@@ -48,15 +58,29 @@ export interface MatchEvent {
   assistId?: string;
 }
 
+export interface Poll {
+  id: string;
+  teamAId: string;
+  teamBId: string;
+  venue: string;
+  options: string[];
+  votes: Record<string, { option: string, team: string }>; // pin -> vote
+  active: boolean;
+}
+
 export interface Match {
   id: string;
   homeTeamId: string;
   awayTeamId: string;
-  date: string; // ISO string
-  time: string; // HH:mm
+  date: string;
+  time: string;
   venue: string;
   status: MatchStatus;
   type: MatchType;
+  category: MatchCategory;
+  personalLeague?: string;
+  homeLineup: string[]; // player IDs
+  awayLineup: string[]; // player IDs
   referee?: string;
   homeScore: number;
   awayScore: number;
@@ -68,16 +92,19 @@ interface StoreContextType {
   teams: Team[];
   players: Player[];
   matches: Match[];
-  addMatch: (match: Omit<Match, 'id' | 'homeScore' | 'awayScore' | 'events'>) => void;
+  polls: Poll[];
+  addMatch: (match: any) => void;
   updateMatch: (id: string, updates: Partial<Match>) => void;
   deleteMatch: (id: string) => void;
   addGoal: (matchId: string, teamId: string, playerId: string, minute: number, assistId?: string) => void;
-  addTeam: (team: Omit<Team, 'id' | 'points' | 'wins' | 'draws' | 'losses' | 'goalsFor' | 'goalsAgainst'>) => void;
+  addTeam: (team: any) => void;
   updateTeam: (id: string, updates: Partial<Team>) => void;
   deleteTeam: (id: string) => void;
-  addPlayer: (player: Omit<Player, 'id'>) => void;
+  addPlayer: (player: any) => void;
   updatePlayer: (id: string, updates: Partial<Player>) => void;
   deletePlayer: (id: string) => void;
+  addPoll: (poll: any) => void;
+  voteInPoll: (pollId: string, pin: string, team: string, option: string) => boolean;
   getTeam: (id: string) => Team | undefined;
   getPlayer: (id: string) => Player | undefined;
   isAdmin: boolean;
@@ -87,7 +114,6 @@ interface StoreContextType {
   setCurrentSeason: (season: string) => void;
 }
 
-// Mock Data
 const INITIAL_TEAMS: Team[] = [
   { id: 't1', name: 'Neon Strikers', logo: '⚡', wins: 5, draws: 2, losses: 1, points: 17, goalsFor: 18, goalsAgainst: 8, coachName: 'Coach Spark', homeStadium: 'Neon Arena', season: '25-26' },
   { id: 't2', name: 'Dark Knights', logo: '🛡️', wins: 4, draws: 3, losses: 1, points: 15, goalsFor: 14, goalsAgainst: 7, coachName: 'Coach Steel', homeStadium: 'Shadow Park', season: '25-26' },
@@ -98,32 +124,13 @@ const INITIAL_PLAYERS: Player[] = [
   { id: 'pl2', name: 'Leo Flux', teamId: 't2', position: 'FW', number: 9, goals: 10, assists: 2, matches: 8, photo: '', category: 'BOTH', phone: '0987654321', pin: '2222' },
 ];
 
-const INITIAL_MATCHES: Match[] = [
-  {
-    id: 'm1',
-    homeTeamId: 't1',
-    awayTeamId: 't2',
-    date: new Date().toISOString(),
-    time: '20:00',
-    venue: 'Cyber Arena',
-    status: 'LIVE',
-    type: 'LEAGUE',
-    referee: 'Judge Dredd',
-    homeScore: 2,
-    awayScore: 1,
-    events: [
-      { id: 'e1', type: 'GOAL', minute: 15, playerId: 'pl1', teamId: 't1' },
-    ],
-    season: '25-26'
-  },
-];
-
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [teams, setTeams] = useState<Team[]>(INITIAL_TEAMS);
   const [players, setPlayers] = useState<Player[]>(INITIAL_PLAYERS);
-  const [matches, setMatches] = useState<Match[]>(INITIAL_MATCHES);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [polls, setPolls] = useState<Poll[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [currentSeason, setCurrentSeason] = useState("25-26");
 
@@ -210,15 +217,33 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
   };
 
+  const addPoll = (pollData: any) => {
+    const newPoll: Poll = {
+      ...pollData,
+      id: Math.random().toString(36).substr(2, 9),
+      votes: {},
+      active: true
+    };
+    setPolls(prev => [...prev, newPoll]);
+  };
+
+  const voteInPoll = (pollId: string, pin: string, team: string, option: string) => {
+    const player = players.find(p => p.pin === pin);
+    if (!player) return false;
+    setPolls(prev => prev.map(p => p.id === pollId ? { ...p, votes: { ...p.votes, [pin]: { team, option } } } : p));
+    return true;
+  };
+
   const getTeam = (id: string) => teams.find(t => t.id === id);
   const getPlayer = (id: string) => players.find(p => p.id === id);
 
   return (
     <StoreContext.Provider value={{
-      teams, players, matches, isAdmin, login, logout, currentSeason, setCurrentSeason,
+      teams, players, matches, polls, isAdmin, login, logout, currentSeason, setCurrentSeason,
       addMatch, updateMatch, deleteMatch, addGoal,
       addTeam, updateTeam, deleteTeam,
       addPlayer, updatePlayer, deletePlayer,
+      addPoll, voteInPoll,
       getTeam, getPlayer
     }}>
       {children}

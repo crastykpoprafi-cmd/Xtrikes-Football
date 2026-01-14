@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
 
 export default function Leaderboard() {
-  const { teams } = useStore();
+  const { teams, matches } = useStore();
   const [viewType, setViewType] = useState<'vital' | 'personal'>('vital');
   const [pin, setPin] = useState('');
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -19,20 +20,65 @@ export default function Leaderboard() {
     if (pin === '5869') {
       setIsUnlocked(true);
       setError('');
+      toast.success("Personal League Access Granted");
     } else {
       setError('Invalid PIN. Access Denied.');
       setPin('');
     }
   };
 
-  const filteredTeams = teams.filter(t => 
-    viewType === 'vital' ? !t.isPersonal : (isUnlocked ? t.isPersonal : false)
+  const calculateTable = (tableMatches: any[], teamList: any[]) => {
+    const table: Record<string, any> = {};
+    teamList.forEach(t => {
+      table[t.id] = { ...t, wins: 0, draws: 0, losses: 0, points: 0, goalsFor: 0, goalsAgainst: 0, matchesPlayed: 0 };
+    });
+
+    tableMatches.forEach(match => {
+      const home = table[match.homeTeamId];
+      const away = table[match.awayTeamId];
+      if (!home || !away) return;
+
+      home.matchesPlayed++;
+      away.matchesPlayed++;
+      home.goalsFor += match.homeScore;
+      home.goalsAgainst += match.awayScore;
+      away.goalsFor += match.awayScore;
+      away.goalsAgainst += match.homeScore;
+
+      if (match.homeScore > match.awayScore) {
+        home.wins++;
+        home.points += 3;
+        away.losses++;
+      } else if (match.homeScore < match.awayScore) {
+        away.wins++;
+        away.points += 3;
+        home.losses++;
+      } else {
+        home.draws++;
+        away.draws++;
+        home.points += 1;
+        away.points += 1;
+      }
+    });
+
+    return Object.values(table).sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      const aGD = a.goalsFor - a.goalsAgainst;
+      const bGD = b.goalsFor - b.goalsAgainst;
+      if (bGD !== aGD) return bGD - aGD;
+      return b.goalsFor - a.goalsFor;
+    });
+  };
+
+  const relevantMatches = matches.filter(m => 
+    m.status === 'FINISHED' && (viewType === 'vital' ? m.category === 'VITAL' : m.category === 'PERSONAL')
+  );
+  
+  const relevantTeams = teams.filter(t => 
+    viewType === 'vital' ? !t.isPersonal : true
   );
 
-  const sortedTeams = [...filteredTeams].sort((a, b) => {
-    if (b.points !== a.points) return b.points - a.points;
-    return (b.goalsFor - b.goalsAgainst) - (a.goalsFor - a.goalsAgainst);
-  });
+  const sortedTeams = calculateTable(relevantMatches, relevantTeams);
 
   return (
     <div className="container py-12 px-4">
@@ -132,14 +178,16 @@ export default function Leaderboard() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      sortedTeams.map((team, index) => (
+                      sortedTeams.map((team: any, index: number) => (
                         <TableRow key={team.id} className="hover:bg-primary/5 transition-colors group">
                           <TableCell className="font-medium">{index + 1}</TableCell>
                           <TableCell className="flex items-center gap-3">
-                            <span className="text-2xl group-hover:scale-110 transition-transform">{team.logo}</span>
+                            <div className="w-8 h-8 rounded overflow-hidden bg-secondary flex items-center justify-center">
+                              {team.logo?.includes('data:image') ? <img src={team.logo} className="w-full h-full object-cover" /> : <span className="text-xl">{team.logo}</span>}
+                            </div>
                             <span className="font-bold whitespace-nowrap">{team.name}</span>
                           </TableCell>
-                          <TableCell className="text-center">{team.wins + team.draws + team.losses}</TableCell>
+                          <TableCell className="text-center">{team.matchesPlayed}</TableCell>
                           <TableCell className="text-center">{team.wins}</TableCell>
                           <TableCell className="text-center">{team.draws}</TableCell>
                           <TableCell className="text-center">{team.losses}</TableCell>

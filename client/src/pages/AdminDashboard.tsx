@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useStore } from "@/lib/store";
+import { useStore, PERSONAL_LEAGUES } from "@/lib/store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,29 +8,29 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   Plus, Edit, Shield, Trophy, Activity, Trash, 
-  Lock, AlertCircle, BarChart3, Users, Calendar, Clock, MapPin, User, Save, Phone
+  Lock, Users, User, Save, Phone, Image as ImageIcon, BarChart2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import { MatchStatus, MatchType, Team, Player, PlayerCategory } from "@/lib/store";
+import { MatchStatus, MatchType, Team, Player, PlayerCategory, MatchCategory } from "@/lib/store";
 
 export default function AdminDashboard() {
   const { 
-    matches, teams, players, isAdmin, login, logout, currentSeason, setCurrentSeason,
+    matches, teams, players, polls, isAdmin, login, logout, currentSeason, setCurrentSeason,
     updateMatch, addGoal, deleteMatch, addMatch,
     addTeam, updateTeam, deleteTeam,
-    addPlayer, updatePlayer, deletePlayer
+    addPlayer, updatePlayer, deletePlayer,
+    addPoll
   } = useStore();
 
   const [pin, setPin] = useState('');
-  const [error, setError] = useState('');
   const [isUpdatingSeason, setIsUpdatingSeason] = useState(false);
   const [newSeasonLabel, setNewSeasonLabel] = useState(currentSeason);
   
-  // Form States
   const [showMatchForm, setShowMatchForm] = useState(false);
   const [showTeamForm, setShowTeamForm] = useState(false);
   const [showPlayerForm, setShowPlayerForm] = useState(false);
+  const [showPollForm, setShowPollForm] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<string | null>(null);
 
   const [newMatch, setNewMatch] = useState<{
@@ -40,324 +40,238 @@ export default function AdminDashboard() {
     homeTeamId: string;
     awayTeamId: string;
     type: MatchType;
+    category: MatchCategory;
+    personalLeague?: string;
+    homeLineup: string[];
+    awayLineup: string[];
     referee: string;
     status: MatchStatus;
   }>({
-    date: '', time: '', venue: '', homeTeamId: '', awayTeamId: '', type: 'LEAGUE', referee: '', status: 'UPCOMING'
+    date: '', time: '', venue: '', homeTeamId: '', awayTeamId: '', type: 'LEAGUE', category: 'VITAL', homeLineup: [], awayLineup: [], referee: '', status: 'UPCOMING'
   });
 
   const [newTeam, setNewTeam] = useState({
-    name: '', logo: '⚽', coachName: '', homeStadium: '', isPersonal: false
+    name: '', logo: '', coachName: '', homeStadium: '', isPersonal: false
   });
 
-  const [newPlayer, setNewPlayer] = useState<{
-    name: string;
-    teamId: string;
-    position: 'GK' | 'DF' | 'MF' | 'FW';
-    number: string;
-    dob: string;
-    nationality: string;
-    photo: string;
-    category: PlayerCategory;
-    phone: string;
-    pin: string;
-  }>({
-    name: '', teamId: '', position: 'FW', number: '', dob: '', nationality: '', photo: '👤', category: 'VITAL', phone: '', pin: ''
+  const [newPlayer, setNewPlayer] = useState({
+    name: '', teamId: '', position: 'FW' as any, number: '', dob: '', nationality: '', photo: '', category: 'VITAL' as any, phone: '', pin: ''
+  });
+
+  const [newPoll, setNewPoll] = useState({
+    teamAId: '', teamBId: '', venue: '', options: ['', '']
   });
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (login(pin)) {
-      toast.success("Welcome back, Admin");
-      setError('');
-    } else {
-      toast.error("Invalid Admin PIN");
-      setError('Invalid Admin PIN');
-      setPin('');
-    }
+    if (login(pin)) toast.success("Welcome Admin");
+    else toast.error("Invalid PIN");
   };
 
   const handleCreateMatch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMatch.date || !newMatch.time || !newMatch.venue || !newMatch.homeTeamId || !newMatch.awayTeamId) {
-      toast.error("Please fill all required fields");
-      return;
-    }
-    if (newMatch.homeTeamId === newMatch.awayTeamId) {
-      toast.error("Team A cannot be the same as Team B");
-      return;
-    }
-    addMatch({ ...newMatch, season: currentSeason });
+    addMatch(newMatch);
     setShowMatchForm(false);
-    toast.success("Match scheduled successfully");
-    setNewMatch({ date: '', time: '', venue: '', homeTeamId: '', awayTeamId: '', type: 'LEAGUE', referee: '', status: 'UPCOMING' });
+    toast.success("Match created");
+  };
+
+  const handleTeamLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setNewTeam({ ...newTeam, logo: reader.result as string });
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handlePlayerPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setNewPlayer({ ...newPlayer, photo: reader.result as string });
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleCreateTeam = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTeam.name) {
-      toast.error("Team name is required");
-      return;
-    }
     addTeam(newTeam);
     setShowTeamForm(false);
-    toast.success("Team created successfully");
+    setNewTeam({ name: '', logo: '', coachName: '', homeStadium: '', isPersonal: false });
+    toast.success("Team created");
   };
 
   const handleCreatePlayer = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPlayer.name || !newPlayer.teamId || !newPlayer.number) {
-      toast.error("Required fields missing");
-      return;
-    }
-    
     if (editingPlayer) {
-        updatePlayer(editingPlayer, { ...newPlayer, number: Number(newPlayer.number) });
-        setEditingPlayer(null);
-        toast.success("Player updated successfully");
+      updatePlayer(editingPlayer, { ...newPlayer, number: Number(newPlayer.number) });
+      setEditingPlayer(null);
     } else {
-        addPlayer({ ...newPlayer, number: Number(newPlayer.number), goals: 0, assists: 0, matches: 0 });
-        toast.success("Player registered successfully");
+      addPlayer({ ...newPlayer, number: Number(newPlayer.number), goals: 0, assists: 0, matches: 0 });
     }
     setShowPlayerForm(false);
-    setNewPlayer({ name: '', teamId: '', position: 'FW', number: '', dob: '', nationality: '', photo: '👤', category: 'VITAL', phone: '', pin: '' });
+    setNewPlayer({ name: '', teamId: '', position: 'FW', number: '', dob: '', nationality: '', photo: '', category: 'VITAL', phone: '', pin: '' });
   };
 
-  const startEditPlayer = (player: Player) => {
-      setNewPlayer({
-          name: player.name,
-          teamId: player.teamId,
-          position: player.position,
-          number: player.number.toString(),
-          dob: player.dob || '',
-          nationality: player.nationality || '',
-          photo: player.photo || '👤',
-          category: player.category,
-          phone: player.phone || '',
-          pin: player.pin || ''
-      });
-      setEditingPlayer(player.id);
-      setShowPlayerForm(true);
-  };
-
-  const [scorerSelect, setScorerSelect] = useState<{matchId: string, teamId: string} | null>(null);
-
-  const handleGoal = (matchId: string, teamId: string, playerId: string) => {
-    addGoal(matchId, teamId, playerId, Math.floor(Math.random() * 90) + 1);
-    toast.success("Goal recorded!");
-    setScorerSelect(null);
+  const handleCreatePoll = (e: React.FormEvent) => {
+    e.preventDefault();
+    addPoll(newPoll);
+    setShowPollForm(false);
+    setNewPoll({ teamAId: '', teamBId: '', venue: '', options: ['', ''] });
+    toast.success("Poll created");
   };
 
   if (!isAdmin) {
     return (
       <div className="container min-h-[70vh] flex items-center justify-center px-4">
-        <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-          <Card className="w-full max-w-md bg-card/50 backdrop-blur border-primary/20 shadow-2xl">
-            <CardHeader className="text-center">
-              <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4 border border-primary/20">
-                <Lock className="w-8 h-8 text-primary" />
-              </div>
-              <CardTitle className="font-heading text-2xl uppercase tracking-widest">Admin Authentication</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleLogin} className="space-y-6">
-                <Input type="password" placeholder="Enter Admin PIN" value={pin} onChange={(e) => setPin(e.target.value)} className="h-14 text-center text-2xl tracking-[0.5em]" maxLength={4} />
-                <Button type="submit" className="w-full h-14 font-heading text-lg uppercase tracking-widest bg-primary">Access Dashboard</Button>
-              </form>
-            </CardContent>
-          </Card>
-        </motion.div>
+        <Card className="w-full max-w-md bg-card/50 backdrop-blur border-primary/20">
+          <CardHeader className="text-center">
+            <Lock className="mx-auto w-8 h-8 text-primary mb-2" />
+            <CardTitle className="font-heading text-2xl uppercase tracking-widest">Admin Access</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <Input type="password" placeholder="Admin PIN" value={pin} onChange={(e) => setPin(e.target.value)} className="h-12 text-center text-xl tracking-[0.5em]" maxLength={4} />
+              <Button type="submit" className="w-full h-12 bg-primary">Login</Button>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="container py-8 px-4">
-      <div className="flex flex-col md:flex-row items-center justify-between mb-8 gap-4">
+    <div className="container py-8 px-4 max-w-7xl mx-auto">
+      <div className="flex justify-between items-center mb-8">
         <div>
-          <h1 className="text-3xl font-bold font-heading uppercase tracking-tighter">Command Center</h1>
-          <div className="flex items-center gap-2 mt-1">
-            <p className="text-primary text-xs font-mono uppercase tracking-widest">Season {currentSeason}</p>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-4 w-4 text-muted-foreground hover:text-primary"
-              onClick={() => setIsUpdatingSeason(true)}
-            >
-              <Edit className="h-3 w-3" />
-            </Button>
-          </div>
+          <h1 className="text-3xl font-bold font-heading uppercase">Command Center</h1>
+          <p className="text-primary text-xs font-mono uppercase">Season {currentSeason}</p>
         </div>
-        <Button variant="ghost" onClick={logout} className="text-muted-foreground uppercase tracking-widest">Logout</Button>
+        <Button variant="ghost" onClick={logout}>Logout</Button>
       </div>
 
-      <AnimatePresence>
-        {isUpdatingSeason && (
-          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="mb-6">
-            <Card className="bg-primary/5 border-primary/20 p-4 flex flex-col sm:flex-row gap-4 items-center">
-              <div className="flex-1">
-                <p className="text-xs uppercase font-bold text-primary mb-1 tracking-widest">Update Global Season Label</p>
-                <p className="text-[10px] text-muted-foreground uppercase">This will update the season displayed across the entire platform.</p>
-              </div>
-              <div className="flex gap-2 w-full sm:w-auto">
-                <Input 
-                  value={newSeasonLabel} 
-                  onChange={e => setNewSeasonLabel(e.target.value)} 
-                  className="h-9 text-xs w-24 border-primary/20 bg-background" 
-                />
-                <Button size="sm" onClick={() => { setCurrentSeason(newSeasonLabel); setIsUpdatingSeason(false); toast.success("Season updated!"); }}>Save</Button>
-                <Button size="sm" variant="ghost" onClick={() => setIsUpdatingSeason(false)}>Cancel</Button>
-              </div>
-            </Card>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       <Tabs defaultValue="matches" className="space-y-8">
-        <TabsList className="bg-secondary/30 border border-white/5 p-1 h-auto grid grid-cols-3 md:w-fit">
-          <TabsTrigger value="matches" className="gap-2 font-heading uppercase tracking-wider py-2"><Trophy className="w-4 h-4" /> Matches</TabsTrigger>
-          <TabsTrigger value="teams" className="gap-2 font-heading uppercase tracking-wider py-2"><Shield className="w-4 h-4" /> Teams</TabsTrigger>
-          <TabsTrigger value="players" className="gap-2 font-heading uppercase tracking-wider py-2"><Users className="w-4 h-4" /> Players</TabsTrigger>
+        <TabsList className="bg-secondary/30 p-1 grid grid-cols-4 w-fit">
+          <TabsTrigger value="matches"><Trophy className="w-4 h-4 mr-2" /> Matches</TabsTrigger>
+          <TabsTrigger value="teams"><Shield className="w-4 h-4 mr-2" /> Teams</TabsTrigger>
+          <TabsTrigger value="players"><Users className="w-4 h-4 mr-2" /> Players</TabsTrigger>
+          <TabsTrigger value="polls"><BarChart2 className="w-4 h-4 mr-2" /> Polls</TabsTrigger>
         </TabsList>
 
         <TabsContent value="matches" className="space-y-6">
           <div className="flex justify-between items-center">
-             <h2 className="text-xl font-bold font-heading uppercase tracking-wide">Matches</h2>
-             <Button onClick={() => setShowMatchForm(!showMatchForm)} className="gap-2">
-               <Plus className="w-4 h-4" /> {showMatchForm ? 'Cancel' : 'Schedule Match'}
-             </Button>
+            <h2 className="text-xl font-bold font-heading uppercase">Matches</h2>
+            <Button onClick={() => setShowMatchForm(!showMatchForm)}><Plus className="w-4 h-4 mr-2" /> Schedule</Button>
           </div>
-
-          <AnimatePresence>
-            {showMatchForm && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                <Card className="bg-card/30 border-primary/20 p-6">
-                    <form onSubmit={handleCreateMatch} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      <Input type="date" value={newMatch.date} onChange={e => setNewMatch({...newMatch, date: e.target.value})} />
-                      <Input type="time" value={newMatch.time} onChange={e => setNewMatch({...newMatch, time: e.target.value})} />
-                      <Input placeholder="Venue" value={newMatch.venue} onChange={e => setNewMatch({...newMatch, venue: e.target.value})} />
-                      <Select value={newMatch.homeTeamId} onValueChange={v => setNewMatch({...newMatch, homeTeamId: v})}>
-                        <SelectTrigger><SelectValue placeholder="Home Team" /></SelectTrigger>
-                        <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
-                      </Select>
-                      <Select value={newMatch.awayTeamId} onValueChange={v => setNewMatch({...newMatch, awayTeamId: v})}>
-                        <SelectTrigger><SelectValue placeholder="Away Team" /></SelectTrigger>
-                        <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
-                      </Select>
-                      <Select value={newMatch.type} onValueChange={v => setNewMatch({...newMatch, type: v as any})}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="LEAGUE">League</SelectItem>
-                          <SelectItem value="FRIENDLY">Friendly</SelectItem>
-                          <SelectItem value="TOURNAMENT">Tournament</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Button type="submit" className="w-full bg-primary font-heading uppercase tracking-widest">Save Match</Button>
-                    </form>
-                </Card>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <Card className="bg-card/50 backdrop-blur border-white/10 overflow-hidden">
-            <CardContent className="p-0">
-              <div className="divide-y divide-white/5">
-                {matches.map(match => {
-                  const home = teams.find(t => t.id === match.homeTeamId);
-                  const away = teams.find(t => t.id === match.awayTeamId);
-                  return (
-                    <div key={match.id} className="p-6 flex flex-col xl:flex-row items-center justify-between gap-6">
-                      <div className="flex flex-col md:flex-row items-center gap-6 w-full xl:w-auto">
-                        <Badge variant={match.status === 'LIVE' ? 'destructive' : 'secondary'} className="w-24 justify-center">{match.status}</Badge>
-                        <div className="flex items-center gap-6">
-                          <span className="font-bold font-heading text-lg">{home?.name}</span>
-                          <span className="bg-primary/20 text-primary px-5 py-2 rounded font-black font-heading text-2xl">{match.homeScore} — {match.awayScore}</span>
-                          <span className="font-bold font-heading text-lg">{away?.name}</span>
+          {showMatchForm && (
+            <Card className="p-6 bg-card/30">
+              <form onSubmit={handleCreateMatch} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <Input type="date" value={newMatch.date} onChange={e => setNewMatch({...newMatch, date: e.target.value})} />
+                <Input type="time" value={newMatch.time} onChange={e => setNewMatch({...newMatch, time: e.target.value})} />
+                <Input placeholder="Venue" value={newMatch.venue} onChange={e => setNewMatch({...newMatch, venue: e.target.value})} />
+                <Select value={newMatch.homeTeamId} onValueChange={v => setNewMatch({...newMatch, homeTeamId: v, homeLineup: []})}>
+                  <SelectTrigger><SelectValue placeholder="Home Team" /></SelectTrigger>
+                  <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
+                </Select>
+                <Select value={newMatch.awayTeamId} onValueChange={v => setNewMatch({...newMatch, awayTeamId: v, awayLineup: []})}>
+                  <SelectTrigger><SelectValue placeholder="Away Team" /></SelectTrigger>
+                  <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
+                </Select>
+                <Select value={newMatch.category} onValueChange={v => setNewMatch({...newMatch, category: v as any})}>
+                  <SelectTrigger><SelectValue placeholder="Match Category" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="VITAL">Vital</SelectItem>
+                    <SelectItem value="PERSONAL">Personal</SelectItem>
+                  </SelectContent>
+                </Select>
+                {newMatch.category === 'PERSONAL' && (
+                  <Select value={newMatch.personalLeague} onValueChange={v => setNewMatch({...newMatch, personalLeague: v})}>
+                    <SelectTrigger><SelectValue placeholder="Select League" /></SelectTrigger>
+                    <SelectContent>{PERSONAL_LEAGUES.map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent>
+                  </Select>
+                )}
+                <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-xs uppercase font-bold text-muted-foreground">Home Lineup</label>
+                    <div className="grid grid-cols-2 gap-2 h-32 overflow-y-auto p-2 border border-white/10 rounded">
+                      {players.filter(p => p.teamId === newMatch.homeTeamId).map(p => (
+                        <div key={p.id} className="flex items-center gap-2">
+                          <input type="checkbox" checked={newMatch.homeLineup.includes(p.id)} onChange={e => {
+                            const lineup = e.target.checked ? [...newMatch.homeLineup, p.id] : newMatch.homeLineup.filter(id => id !== p.id);
+                            setNewMatch({...newMatch, homeLineup: lineup});
+                          }} />
+                          <span className="text-xs">{p.name}</span>
                         </div>
-                      </div>
-                      
-                      <div className="flex gap-2">
-                        {match.status === 'LIVE' && (
-                          <div className="flex gap-2">
-                            <Button size="sm" variant="outline" onClick={() => setScorerSelect({matchId: match.id, teamId: match.homeTeamId})}>+ Goal {home?.logo}</Button>
-                            <Button size="sm" variant="outline" onClick={() => setScorerSelect({matchId: match.id, teamId: match.awayTeamId})}>+ Goal {away?.logo}</Button>
-                          </div>
-                        )}
-                        <Select value={match.status} onValueChange={v => updateMatch(match.id, { status: v as any })}>
-                          <SelectTrigger className="w-[120px]"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="UPCOMING">Upcoming</SelectItem>
-                            <SelectItem value="LIVE">Live</SelectItem>
-                            <SelectItem value="FINISHED">Finished</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteMatch(match.id)}><Trash className="w-4 h-4" /></Button>
-                      </div>
-
-                      {scorerSelect?.matchId === match.id && (
-                        <Card className="absolute z-10 p-4 bg-popover shadow-2xl border-primary">
-                          <CardTitle className="text-xs uppercase mb-2">Select Goal Scorer</CardTitle>
-                          <div className="grid grid-cols-2 gap-2">
-                            {players.filter(p => p.teamId === scorerSelect.teamId).map(p => (
-                              <Button key={p.id} size="sm" variant="ghost" className="justify-start" onClick={() => handleGoal(match.id, scorerSelect.teamId, p.id)}>
-                                #{p.number} {p.name}
-                              </Button>
-                            ))}
-                            <Button size="sm" variant="secondary" className="col-span-2" onClick={() => setScorerSelect(null)}>Cancel</Button>
-                          </div>
-                        </Card>
-                      )}
+                      ))}
                     </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs uppercase font-bold text-muted-foreground">Away Lineup</label>
+                    <div className="grid grid-cols-2 gap-2 h-32 overflow-y-auto p-2 border border-white/10 rounded">
+                      {players.filter(p => p.teamId === newMatch.awayTeamId).map(p => (
+                        <div key={p.id} className="flex items-center gap-2">
+                          <input type="checkbox" checked={newMatch.awayLineup.includes(p.id)} onChange={e => {
+                            const lineup = e.target.checked ? [...newMatch.awayLineup, p.id] : newMatch.awayLineup.filter(id => id !== p.id);
+                            setNewMatch({...newMatch, awayLineup: lineup});
+                          }} />
+                          <span className="text-xs">{p.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <Button type="submit" className="lg:col-span-3 bg-primary">Save Match</Button>
+              </form>
+            </Card>
+          )}
+          <div className="space-y-4">
+            {matches.map(m => (
+              <Card key={m.id} className="p-4 bg-card/50 border-white/5 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                   <Badge variant={m.category === 'VITAL' ? 'default' : 'secondary'}>{m.category}</Badge>
+                   <span className="font-bold">{teams.find(t => t.id === m.homeTeamId)?.name} vs {teams.find(t => t.id === m.awayTeamId)?.name}</span>
+                </div>
+                <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteMatch(m.id)}><Trash className="w-4 h-4" /></Button>
+              </Card>
+            ))}
+          </div>
         </TabsContent>
 
         <TabsContent value="teams" className="space-y-6">
-           <div className="flex justify-between items-center">
-             <h2 className="text-xl font-bold font-heading uppercase tracking-wide">Teams</h2>
-             <Button onClick={() => setShowTeamForm(!showTeamForm)} className="gap-2">
-               <Plus className="w-4 h-4" /> {showTeamForm ? 'Cancel' : 'New Team'}
-             </Button>
+          <div className="flex justify-between items-center">
+            <h2 className="text-xl font-bold font-heading uppercase">Teams</h2>
+            <Button onClick={() => setShowTeamForm(!showTeamForm)}><Plus className="w-4 h-4 mr-2" /> New Team</Button>
           </div>
-
-          <AnimatePresence>
-            {showTeamForm && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                <Card className="bg-card/30 border-primary/20 p-6">
-                    <form onSubmit={handleCreateTeam} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <Input placeholder="Team Name" value={newTeam.name} onChange={e => setNewTeam({...newTeam, name: e.target.value})} />
-                      <Input placeholder="Coach Name" value={newTeam.coachName} onChange={e => setNewTeam({...newTeam, coachName: e.target.value})} />
-                      <Input placeholder="Home Stadium" value={newTeam.homeStadium} onChange={e => setNewTeam({...newTeam, homeStadium: e.target.value})} />
-                      <Select value={newTeam.isPersonal ? 'personal' : 'vital'} onValueChange={v => setNewTeam({...newTeam, isPersonal: v === 'personal'})}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="vital">Vital</SelectItem>
-                          <SelectItem value="personal">Personal</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Button type="submit" className="bg-primary font-heading uppercase tracking-widest lg:col-span-4">Save Team</Button>
-                    </form>
-                </Card>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {teams.map(team => (
-              <Card key={team.id} className="bg-background/40 border-white/5 flex items-center justify-between p-4 group">
+          {showTeamForm && (
+            <Card className="p-6 bg-card/30">
+              <form onSubmit={handleCreateTeam} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Input placeholder="Team Name" value={newTeam.name} onChange={e => setNewTeam({...newTeam, name: e.target.value})} />
+                <Input placeholder="Coach Name" value={newTeam.coachName} onChange={e => setNewTeam({...newTeam, coachName: e.target.value})} />
+                <Input placeholder="Home Stadium" value={newTeam.homeStadium} onChange={e => setNewTeam({...newTeam, homeStadium: e.target.value})} />
                 <div className="flex items-center gap-4">
-                  <span className="text-2xl">{team.logo}</span>
+                  <Button type="button" variant="outline" className="flex-1 h-10 relative">
+                    <ImageIcon className="w-4 h-4 mr-2" /> {newTeam.logo ? 'Change Photo' : 'Upload Photo'}
+                    <input type="file" accept="image/*" onChange={handleTeamLogoUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
+                  </Button>
+                  {newTeam.logo && <div className="w-10 h-10 border rounded overflow-hidden"><img src={newTeam.logo} className="w-full h-full object-cover" /></div>}
+                </div>
+                <Button type="submit" className="md:col-span-2 bg-primary">Create Team</Button>
+              </form>
+            </Card>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {teams.map(t => (
+              <Card key={t.id} className="p-4 flex items-center justify-between group">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-secondary rounded flex items-center justify-center overflow-hidden">
+                    {t.logo.includes('data:image') ? <img src={t.logo} className="w-full h-full object-cover" /> : <span className="text-xl">{t.logo}</span>}
+                  </div>
                   <div>
-                    <div className="font-bold font-heading">{team.name}</div>
-                    <div className="text-[10px] text-muted-foreground uppercase">{team.isPersonal ? 'Personal' : 'Vital'} • {team.coachName}</div>
+                    <h3 className="font-bold">{t.name}</h3>
+                    <p className="text-xs text-muted-foreground">{t.coachName}</p>
                   </div>
                 </div>
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deleteTeam(team.id)}><Trash className="w-4 h-4" /></Button>
-                </div>
+                <Button size="icon" variant="ghost" className="text-destructive opacity-0 group-hover:opacity-100" onClick={() => deleteTeam(t.id)}><Trash className="w-4 h-4" /></Button>
               </Card>
             ))}
           </div>
@@ -365,61 +279,116 @@ export default function AdminDashboard() {
 
         <TabsContent value="players" className="space-y-6">
           <div className="flex justify-between items-center">
-             <h2 className="text-xl font-bold font-heading uppercase tracking-wide">Players Registry</h2>
-             <Button onClick={() => { setShowPlayerForm(!showPlayerForm); setEditingPlayer(null); }} className="gap-2">
-               <Plus className="w-4 h-4" /> {showPlayerForm ? 'Cancel' : 'Register Player'}
-             </Button>
+            <h2 className="text-xl font-bold font-heading uppercase">Players</h2>
+            <Button onClick={() => setShowPlayerForm(!showPlayerForm)}><Plus className="w-4 h-4 mr-2" /> Register</Button>
           </div>
-
-          <AnimatePresence>
-            {showPlayerForm && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                <Card className="bg-card/30 border-primary/20 p-6">
-                    <form onSubmit={handleCreatePlayer} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <Input placeholder="Full Name" value={newPlayer.name} onChange={e => setNewPlayer({...newPlayer, name: e.target.value})} />
-                      <Input placeholder="Nationality" value={newPlayer.nationality} onChange={e => setNewPlayer({...newPlayer, nationality: e.target.value})} />
-                      <Select value={newPlayer.teamId} onValueChange={v => setNewPlayer({...newPlayer, teamId: v})}>
-                        <SelectTrigger><SelectValue placeholder="Team" /></SelectTrigger>
-                        <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
-                      </Select>
-                      <Input type="number" placeholder="Jersey #" value={newPlayer.number} onChange={e => setNewPlayer({...newPlayer, number: e.target.value})} />
-                      <Select value={newPlayer.position} onValueChange={v => setNewPlayer({...newPlayer, position: v as any})}>
-                        <SelectTrigger><SelectValue placeholder="Position" /></SelectTrigger>
-                        <SelectContent><SelectItem value="GK">GK</SelectItem><SelectItem value="DF">DF</SelectItem><SelectItem value="MF">MF</SelectItem><SelectItem value="FW">FW</SelectItem></SelectContent>
-                      </Select>
-                      <Select value={newPlayer.category} onValueChange={v => setNewPlayer({...newPlayer, category: v as any})}>
-                        <SelectTrigger><SelectValue placeholder="Category" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="VITAL">Vital</SelectItem>
-                            <SelectItem value="PERSONAL">Personal</SelectItem>
-                            <SelectItem value="BOTH">Both</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Input placeholder="Phone Number" value={newPlayer.phone} onChange={e => setNewPlayer({...newPlayer, phone: e.target.value})} />
-                      <Input placeholder="4-digit PIN" value={newPlayer.pin} onChange={e => setNewPlayer({...newPlayer, pin: e.target.value})} maxLength={4} />
-                      <Button type="submit" className="bg-primary font-heading uppercase tracking-widest">{editingPlayer ? 'Update' : 'Register'}</Button>
-                    </form>
-                </Card>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
+          {showPlayerForm && (
+            <Card className="p-6 bg-card/30">
+              <form onSubmit={handleCreatePlayer} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Input placeholder="Full Name" value={newPlayer.name} onChange={e => setNewPlayer({...newPlayer, name: e.target.value})} />
+                <Input type="date" placeholder="Birth Date" value={newPlayer.dob} onChange={e => setNewPlayer({...newPlayer, dob: e.target.value})} />
+                <Input placeholder="Nationality" value={newPlayer.nationality} onChange={e => setNewPlayer({...newPlayer, nationality: e.target.value})} />
+                <Input placeholder="Jersey #" value={newPlayer.number} onChange={e => setNewPlayer({...newPlayer, number: e.target.value})} />
+                <Select value={newPlayer.teamId} onValueChange={v => setNewPlayer({...newPlayer, teamId: v})}>
+                  <SelectTrigger><SelectValue placeholder="Team" /></SelectTrigger>
+                  <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
+                </Select>
+                <div className="flex items-center gap-2">
+                   <Button type="button" variant="outline" className="flex-1 relative h-10 overflow-hidden">
+                      <ImageIcon className="w-4 h-4 mr-2" /> Photo
+                      <input type="file" accept="image/*" onChange={handlePlayerPhotoUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
+                   </Button>
+                   {newPlayer.photo && <div className="w-10 h-10 rounded-full overflow-hidden border"><img src={newPlayer.photo} className="w-full h-full object-cover" /></div>}
+                </div>
+                <Input placeholder="4-digit PIN" value={newPlayer.pin} onChange={e => setNewPlayer({...newPlayer, pin: e.target.value})} maxLength={4} />
+                <Button type="submit" className="bg-primary">Save Player</Button>
+              </form>
+            </Card>
+          )}
           <div className="space-y-2">
-            {players.map(player => (
-              <Card key={player.id} className="p-4 bg-background/40 border-white/5 flex items-center justify-between">
+            {players.map(p => (
+              <Card key={p.id} className="p-3 flex items-center justify-between group">
                 <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center font-bold">#{player.number}</div>
+                  <div className="w-10 h-10 bg-secondary rounded-full overflow-hidden flex items-center justify-center">
+                    {p.photo.includes('data:image') ? <img src={p.photo} className="w-full h-full object-cover" /> : <User className="w-5 h-5" />}
+                  </div>
                   <div>
-                    <div className="font-bold">{player.name}</div>
-                    <div className="text-[10px] text-muted-foreground uppercase">{player.category} • {player.phone}</div>
+                    <h3 className="font-bold text-sm">{p.name}</h3>
+                    <p className="text-[10px] uppercase text-muted-foreground">{teams.find(t => t.id === p.teamId)?.name} • #{p.number}</p>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <Button size="icon" variant="ghost" onClick={() => startEditPlayer(player)}><Edit className="w-4 h-4" /></Button>
-                  <Button size="icon" variant="ghost" className="text-destructive" onClick={() => deletePlayer(player.id)}><Trash className="w-4 h-4" /></Button>
-                </div>
+                <Button size="icon" variant="ghost" className="text-destructive opacity-0 group-hover:opacity-100" onClick={() => deletePlayer(p.id)}><Trash className="w-4 h-4" /></Button>
               </Card>
             ))}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="polls" className="space-y-6">
+          <div className="flex justify-between items-center">
+            <h2 className="text-xl font-bold font-heading uppercase">Live Polls</h2>
+            <Button onClick={() => setShowPollForm(!showPollForm)}><Plus className="w-4 h-4 mr-2" /> New Poll</Button>
+          </div>
+          {showPollForm && (
+            <Card className="p-6 bg-card/30">
+              <form onSubmit={handleCreatePoll} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Select value={newPoll.teamAId} onValueChange={v => setNewPoll({...newPoll, teamAId: v})}>
+                  <SelectTrigger><SelectValue placeholder="Team A" /></SelectTrigger>
+                  <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
+                </Select>
+                <Select value={newPoll.teamBId} onValueChange={v => setNewPoll({...newPoll, teamBId: v})}>
+                  <SelectTrigger><SelectValue placeholder="Team B" /></SelectTrigger>
+                  <SelectContent>{teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent>
+                </Select>
+                <Input placeholder="Venue" className="md:col-span-2" value={newPoll.venue} onChange={e => setNewPoll({...newPoll, venue: e.target.value})} />
+                <Input placeholder="Option 1 (e.g. Win)" value={newPoll.options[0]} onChange={e => {
+                  const opts = [...newPoll.options];
+                  opts[0] = e.target.value;
+                  setNewPoll({...newPoll, options: opts});
+                }} />
+                <Input placeholder="Option 2 (e.g. Draw)" value={newPoll.options[1]} onChange={e => {
+                  const opts = [...newPoll.options];
+                  opts[1] = e.target.value;
+                  setNewPoll({...newPoll, options: opts});
+                }} />
+                <Button type="submit" className="md:col-span-2 bg-primary">Launch Poll</Button>
+              </form>
+            </Card>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+             {polls.map(poll => {
+               const teamA = teams.find(t => t.id === poll.teamAId);
+               const teamB = teams.find(t => t.id === poll.teamBId);
+               const totalVotes = Object.keys(poll.votes).length;
+               return (
+                 <Card key={poll.id} className="p-6 relative overflow-hidden">
+                    <div className="flex justify-between items-center mb-4">
+                      <Badge>Active Poll</Badge>
+                      <span className="text-xs font-mono">{totalVotes} Votes</span>
+                    </div>
+                    <div className="text-center mb-6">
+                      <h3 className="font-heading text-xl uppercase font-bold">{teamA?.name} vs {teamB?.name}</h3>
+                      <p className="text-xs text-muted-foreground">{poll.venue}</p>
+                    </div>
+                    <div className="space-y-2">
+                       {poll.options.map(opt => {
+                         const optVotes = Object.values(poll.votes).filter(v => v.option === opt).length;
+                         const pct = totalVotes ? Math.round((optVotes / totalVotes) * 100) : 0;
+                         return (
+                           <div key={opt} className="space-y-1">
+                             <div className="flex justify-between text-xs font-bold uppercase">
+                               <span>{opt}</span>
+                               <span>{pct}%</span>
+                             </div>
+                             <div className="h-2 bg-secondary rounded-full overflow-hidden">
+                               <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+                             </div>
+                           </div>
+                         );
+                       })}
+                    </div>
+                 </Card>
+               );
+             })}
           </div>
         </TabsContent>
       </Tabs>

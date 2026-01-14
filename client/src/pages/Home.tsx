@@ -6,16 +6,19 @@ import { ArrowRight, Trophy } from "lucide-react";
 import heroBg from "@assets/generated_images/dark_abstract_football_stadium_neon_lights_background.png";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
+import PollSection from "@/components/PollSection";
 
 export default function Home() {
   const { matches } = useStore();
 
-  const liveMatches = matches.filter(m => m.status === 'LIVE');
-  const upcomingMatches = matches.filter(m => m.status === 'UPCOMING');
-  const finishedMatches = matches.filter(m => m.status === 'FINISHED');
+  const vitalMatches = matches.filter(m => m.category === 'VITAL');
+  const liveMatches = vitalMatches.filter(m => m.status === 'LIVE');
+  const upcomingMatches = vitalMatches.filter(m => m.status === 'UPCOMING');
+  const finishedMatches = vitalMatches.filter(m => m.status === 'FINISHED');
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen pt-4">
+      <PollSection />
       {/* Hero Section */}
       <section className="relative h-[600px] flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0 z-0">
